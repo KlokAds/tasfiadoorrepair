@@ -2,7 +2,8 @@
     // Error pages must render even when the database is down, so every lookup is guarded.
     $d = rescue(fn () => \App\Support\SystemSettings::pageDetails(), [], false) + ['brand' => config('app.name'), 'logo' => '/logo.png', 'phone' => null, 'tel' => null, 'whatsapp' => null];
     $inAdmin = request()->is('admin', 'admin/*');
-    $home = $inAdmin && auth()->check() ? url('/admin/dashboard') : url('/');
+    $signedIn = $inAdmin && rescue(fn () => auth()->check(), false, false);
+    $home = $signedIn ? url('/admin/dashboard') : url('/');
 @endphp
 <!DOCTYPE html>
 <html lang="en">
@@ -10,6 +11,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
+    @if (!empty($refresh))<meta http-equiv="refresh" content="{{ (int) $refresh }}">@endif
     <title>{{ $title }} · {{ $d['brand'] }}</title>
     <link rel="icon" href="/favicon-64.png">
     <style>
@@ -53,7 +55,7 @@
             <p class="lead">{{ $message }}</p>
 
             <div class="actions">
-                <a class="btn primary" href="{{ $home }}">{{ $inAdmin && auth()->check() ? 'Go to dashboard' : 'Go to the homepage' }}</a>
+                <a class="btn primary" href="{{ $home }}">{{ $signedIn ? 'Go to dashboard' : 'Go to the homepage' }}</a>
                 <button type="button" class="btn secondary" onclick="history.length > 1 ? history.back() : location.href='{{ $home }}'">Go back</button>
                 @if (($retry ?? false))<button type="button" class="btn secondary" onclick="location.reload()">Try again</button>@endif
             </div>

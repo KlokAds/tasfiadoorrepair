@@ -32,12 +32,30 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             \App\Http\Middleware\SiteAccess::class,
+            // Public pages for visitors who are not signed in come from a saved copy (no database work).
+            \App\Http\Middleware\PageCache::class,
             \App\Http\Middleware\UseLibraryFiles::class,
             \App\Http\Middleware\PublishScheduledArticles::class,
             \App\Http\Middleware\HandleInertiaRequests::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // The database is busy or restarting (shared hosting): a calm "try again" page, not a crash page.
+        $exceptions->render(function (\Throwable $e, Request $request) {
+            if (!\App\Support\DatabaseDown::is($e)) {
+                return null;
+            }
+            if ($request->is('api/*') || $request->expectsJson()) {
+                return response()->json(['message' => 'The service is busy for a moment. Please try again in a minute.'], 503, ['Retry-After' => '30']);
+            }
+
+            return response()->view('errors.db-down', [], 503, ['Retry-After' => '30']);
+        });
+        // A busy database is expected now and then on shared hosting: a few lines a minute in the log, not hundreds.
+        $exceptions->throttle(fn (\Throwable $e) => \App\Support\DatabaseDown::is($e)
+            ? \Illuminate\Cache\RateLimiting\Limit::perMinute(5)->by('db-down')
+            : null);
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

@@ -19,6 +19,13 @@
     # Hidden files (.env, .git, .htaccess ...) are never served; .well-known stays open for SSL checks
     RewriteRule (^|/)\.(?!well-known/) - [F,L]
 
+    # SEO-tool crawlers bring no visitors and open many pages at once, which used up the hosting's
+    # database connections. Google, Bing and link previews are not in this list.
+    # Keep in step with SiteSchema::HEAVY_CRAWLERS (robots.txt stays readable so they learn the rule).
+    RewriteCond %{REQUEST_URI} !^/robots\.txt$
+    RewriteCond %{HTTP_USER_AGENT} (AhrefsBot|SemrushBot|MJ12bot|DotBot|PetalBot|BLEXBot|DataForSeoBot|serpstatbot|MegaIndex|Barkrowler|Bytespider|SeekportBot|AwarioBot|ImagesiftBot|Amazonbot|Sogou|ZoominfoBot|GrapeshotCrawler|MauiBot|Scrapy) [NC]
+    RewriteRule ^ - [F,L]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

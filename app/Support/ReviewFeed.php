@@ -23,10 +23,13 @@ class ReviewFeed
         $google = $profile ?? GoogleReviews::get();
 
         $own = [];
+        $ownTotal = null;
         if (SiteSetting::get('reviews.show_own', '1')) {
-            $own = FeedBackContent::visible()
-                ->orderByDesc('review_date')->latest()
-                ->get()
+            // Only the rows and columns the page shows (the home page needs 3, the reviews page all of them).
+            $ownQuery = FeedBackContent::visible()->orderByDesc('review_date')->latest();
+            $ownTotal = $limit ? (clone $ownQuery)->count() : null;
+            $own = $ownQuery->take($limit ?: 500)
+                ->get(['id', 'name', 'img', 'rating', 'desc', 'review_date', 'location', 'job', 'created_at'])
                 ->map(fn (FeedBackContent $r) => [
                     'source' => 'site',
                     'name' => $r->name,
@@ -51,7 +54,7 @@ class ReviewFeed
                 'write_url' => $google['write_url'],
             ] : null,
             'items' => $limit ? array_slice($items, 0, $limit) : $items,
-            'count' => count($items),
+            'count' => count($google['reviews']) + ($ownTotal ?? count($own)),
         ];
     }
 
@@ -64,7 +67,7 @@ class ReviewFeed
         try {
             $rows = GoogleReview::where('is_hidden', false)->where('rating', '>=', $min)
                 ->whereNotNull('comment')->where('comment', '!=', '')
-                ->orderByDesc('reviewed_at')->get();
+                ->orderByDesc('reviewed_at')->take(500)->get(['id', 'author', 'photo', 'rating', 'comment', 'reply', 'reviewed_at']);
         } catch (\Throwable) {
             return null;
         }

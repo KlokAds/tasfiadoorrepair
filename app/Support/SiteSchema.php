@@ -11,6 +11,9 @@ use App\Models\SiteSetting;
  */
 class SiteSchema
 {
+    /** Keep in step with the user-agent list in public/.htaccess. */
+    public const HEAVY_CRAWLERS = ['AhrefsBot', 'SemrushBot', 'MJ12bot', 'DotBot', 'PetalBot', 'BLEXBot', 'DataForSeoBot', 'serpstatbot', 'MegaIndex', 'Barkrowler', 'Bytespider', 'SeekportBot', 'AwarioBot', 'ImagesiftBot', 'Amazonbot'];
+
     public static function graph(): array
     {
         $s = SiteSetting::values();
@@ -81,6 +84,10 @@ class SiteSchema
         $lines[] = 'User-agent: *';
         $lines[] = 'Disallow: /admin';
         $lines[] = 'Disallow: /login';
+        $lines[] = 'Disallow: /search';
+        // The shared hosting has few database connections: crawlers that read this (Bing, Yandex ...) slow down.
+        // Google ignores it and sets its own pace.
+        $lines[] = 'Crawl-delay: 5';
         foreach (preg_split('/\r\n|\r|\n/', (string) $s['robots.extra']) as $rule) {
             if (trim($rule) !== '') {
                 $lines[] = trim($rule);
@@ -94,6 +101,8 @@ class SiteSchema
                 $lines[] = 'Disallow: /';
             }
         };
+        // SEO-tool crawlers bring no visitors and read hundreds of pages at once (also refused in public/.htaccess).
+        $block(self::HEAVY_CRAWLERS);
         if ($s['robots.allow_ai_search'] !== '1') {
             $block(['OAI-SearchBot', 'PerplexityBot', 'ChatGPT-User']);
         }

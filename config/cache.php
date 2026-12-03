@@ -53,6 +53,13 @@ return [
             'lock_path' => storage_path('framework/cache/data'),
         ],
 
+        // Saved copies of public pages (App\Http\Middleware\PageCache), in their own folder so they can be cleared alone.
+        'pages' => [
+            'driver' => env('PAGE_CACHE_DRIVER', 'file'),
+            'path' => storage_path('framework/cache/pages'),
+            'lock_path' => storage_path('framework/cache/pages'),
+        ],
+
         'storage' => [
             'driver' => 'storage',
             'disk' => env('CACHE_STORAGE_DISK'),
